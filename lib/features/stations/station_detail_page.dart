@@ -1,326 +1,138 @@
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-import '../../core/models/app_backend_snapshot.dart';
-import '../../core/providers/app_backend_provider.dart';
+import '../../backend/presentation_adapter.dart';
 import '../../core/theme/theme_extended.dart';
 import '../../core/widgets/widgets.dart';
+import '../fuel/fuel_widgets.dart';
+import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../fuel/fuel_models.dart';
+import 'station_map.dart';
+import 'city_fuel_reference.dart';
+import 'station_brand.dart' show StationCompanyLogo;
+import 'station_navigation.dart';
+import 'official_price_sources.dart';
 
 class StationDetailPage extends ConsumerWidget {
-  final String stationId;
-
   const StationDetailPage({super.key, required this.stationId});
-
+  final String stationId;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final snapshot = ref.watch(backendSnapshotProvider);
-
-    return Scaffold(
-      appBar:
-          const FuelPayAppBar(title: 'Station details', isTransparent: true),
-      body: snapshot.when(
-        loading: () => const Center(child: FuelPayLoadingIndicator()),
-        error: (error, stackTrace) => ErrorState(
-          title: 'Station unavailable',
-          message:
-              'The selected station could not be loaded from the backend feed.',
-          onRetry: () => ref.invalidate(backendSnapshotProvider),
-        ),
-        data: (data) {
-          final station =
-              data.stations.where((entry) => entry.id == stationId).firstOrNull;
-
-          if (station == null) {
-            return const EmptyState(
-              title: 'Station not found',
-              description: 'That station is no longer in the live feed.',
-              icon: Icons.ev_station_outlined,
-            );
-          }
-
-          final statusColor = switch (station.health) {
-            BackendHealth.healthy => FuelPayTheme.successGreen,
-            BackendHealth.busy => FuelPayTheme.warningOrange,
-            BackendHealth.degraded => FuelPayTheme.errorRed,
-          };
-
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
-            children: [
-              Container(
-                padding: const EdgeInsets.all(22),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [
-                      Color(0xFF111827),
-                      Color(0xFF0B1020),
-                      Color(0xFF06070D)
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(26),
-                  border:
-                      Border.all(color: FuelPayTheme.borderLight, width: 0.5),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 60,
-                          height: 60,
-                          decoration: BoxDecoration(
-                            color: statusColor.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Icon(Icons.ev_station_rounded,
-                              color: statusColor),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(station.name,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .headlineSmall),
-                              const SizedBox(height: 4),
-                              Text(station.area,
-                                  style:
-                                      Theme.of(context).textTheme.bodyMedium),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Wrap(
-                      spacing: 10,
-                      runSpacing: 10,
-                      children: [
-                        _Chip(
-                            label:
-                                '${station.distanceKm.toStringAsFixed(1)} km away',
-                            color: FuelPayTheme.electricBlue),
-                        _Chip(
-                            label:
-                                '${station.availableConnectors}/${station.totalConnectors} free',
-                            color: FuelPayTheme.neonGreen),
-                        _Chip(
-                            label: '${station.etaMinutes} min ETA',
-                            color: statusColor),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              AnimatedFuelPayCard(
-                child: Row(
-                  children: [
-                    Container(
-                      width: 52,
-                      height: 52,
-                      decoration: BoxDecoration(
-                        gradient: FuelPayTheme.neonGradient,
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                      child: const Icon(
-                        Icons.bolt_rounded,
-                        color: FuelPayTheme.blackBackground,
-                        size: 26,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Live connector overview',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Reserve this stop and keep your operations moving with current availability data.',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              AnimatedFuelPayCard(
-                child: SizedBox(
-                  height: 220,
-                  child: _OccupancyChart(station: station),
-                ),
-              ),
-              const SizedBox(height: 16),
-              AnimatedFuelPayCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Station summary',
-                        style: Theme.of(context).textTheme.titleLarge),
-                    const SizedBox(height: 12),
-                    _InfoRow(
-                        label: 'Price',
-                        value:
-                            '₹${station.pricePerKwh.toStringAsFixed(1)} per kWh'),
-                    const SizedBox(height: 12),
-                    _InfoRow(
-                        label: 'Availability',
-                        value: '${(station.availability * 100).toInt()}%'),
-                    const SizedBox(height: 12),
-                    _InfoRow(
-                        label: 'Status', value: _statusLabel(station.health)),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              AnimatedFuelPayCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Membership status',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    const SizedBox(height: 12),
-                    RewardTierBadge(
-                      tierName: data.tierName,
-                      multiplier: data.tierName.toLowerCase() == 'diamond'
-                          ? 2.5
-                          : data.tierName.toLowerCase() == 'platinum'
-                              ? 2.0
-                              : 1.5,
-                      currentCredits: data.credits,
-                      maxCredits: 5000,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              FuelPayButton(
-                  label: 'Start navigation',
-                  onPressed: () {},
-                  variant: FuelPayButtonVariant.primary),
-              const SizedBox(height: 12),
-              FuelPayButton(
-                  label: 'Reserve connector',
-                  onPressed: () {},
-                  variant: FuelPayButtonVariant.secondary),
-            ],
-          );
-        },
-      ),
-    );
+    final matches = [
+      ...ref.watch(pricedStationDirectoryProvider),
+      ...ref.watch(displayStationsProvider),
+    ].where((s) => s.id == stationId);
+    if (matches.isEmpty) {
+      return const FuelPage(title: 'Petrol pump', children: [
+        Text(
+            'This petrol pump could not be found. Please go back and choose another.')
+      ]);
+    }
+    final station = matches.first;
+    final demo = station.source == StationSource.demo;
+    final discovered = station.source == StationSource.mappls;
+    return FuelPage(title: 'Petrol pump details', children: [
+      PremiumCard(
+          gradient: FuelPayTheme.premiumGradient,
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            StationCompanyLogo(station: station, size: 72),
+            const SizedBox(height: 20),
+            Text(station.name,
+                style: Theme.of(context).textTheme.headlineMedium),
+            const SizedBox(height: 10),
+            Text(demo
+                ? '${station.area}\n${station.distanceKm} km away · ★ ${station.rating}'
+                : station.area),
+            const SizedBox(height: 16),
+            Text(
+                station.isPartner
+                    ? (demo ? 'PARTNER · DEMO' : 'PARTNER CATALOGUE')
+                    : 'STANDARD PETROL PUMP',
+                style: const TextStyle(
+                    color: FuelPayTheme.accentWarm,
+                    fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            Text(
+                demo
+                    ? 'Open · simulated availability'
+                    : 'Active listing · availability not live',
+                style: TextStyle(color: FuelPayTheme.successGreen)),
+          ])),
+      FuelStatGrid(children: [
+        FuelStat(
+            label: 'Petrol / litre',
+            value: stationPriceValue(station, FuelType.petrol)),
+        FuelStat(
+            label: 'Diesel / litre',
+            value: stationPriceValue(station, FuelType.diesel))
+      ]),
+      for (final type in FuelType.values)
+        if (stationUsesCityReference(station, type))
+          Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(
+                  '${type.label}: ${cityReferenceDescription(station.referenceFor(type)!)}')),
+      for (final type in FuelType.values)
+        if (stationUsesCityReference(station, type))
+          TextButton.icon(
+              onPressed: () async {
+                var opened = false;
+                try {
+                  opened = await launchUrl(
+                      Uri.parse(station.referenceFor(type)!.sourceUrl),
+                      mode: LaunchMode.externalApplication);
+                } catch (_) {}
+                if (!opened && context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                      content: Text('Could not open the price source.')));
+                }
+              },
+              icon: const Icon(Icons.open_in_new, size: 16),
+              label: Text('${type.label} price source')),
+      if (discovered)
+        PremiumCard(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Pump details from Mappls'),
+          Text(station.isPartner
+              ? 'Partner catalogue prices. Confirm the price at the pump.'
+              : 'Fuel prices have not been supplied for this pump.'),
+          if (station.openingHours?.isNotEmpty == true)
+            Text('Hours: ${station.openingHours}'),
+        ])),
+      if (!discovered || station.isPartner)
+        PremiumCard(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const FuelSectionTitle('Available rewards'),
+          const SizedBox(height: 12),
+          const Text('₹10 fuel spend = 1 Fuel Point'),
+          const SizedBox(height: 10),
+          Text(!demo
+              ? 'Verified refills may earn points. Two verified partner payments, \u20b93,000 spend and 30 L total are required for the monthly mission.'
+              : station.isPartner
+                  ? 'Partner refills also fill your Tank Meter and count toward the October stamp.'
+                  : 'Choose a partner station to pay for fuel and earn points.'),
+          const SizedBox(height: 12),
+          Text(demo
+              ? 'Complete the October mission to unlock its Fuel Stamp'
+              : 'Monthly stamp and reward totals are awarded by the backend only.'),
+        ])),
+      OfficialPriceButton(station: station),
+      StationNavigateButton(station: station),
+      FuelPayButton(
+          label: 'PAY FOR FUEL',
+          icon: const Icon(Icons.local_gas_station_rounded),
+          isEnabled: station.isPartner,
+          onPressed: () => context.go(
+              Uri(path: '/pay', queryParameters: {'station': station.id})
+                  .toString())),
+      Text(
+          demo
+              ? 'Demo rewards flow only. No payment is taken; no fuel is purchased. Prices and partner status are sample data.'
+              : 'Payments are coming soon. Points are awarded only after trusted fuel verification.',
+          textAlign: TextAlign.center),
+    ]);
   }
-
-  String _statusLabel(BackendHealth health) {
-    return switch (health) {
-      BackendHealth.healthy => 'Available',
-      BackendHealth.busy => 'Busy',
-      BackendHealth.degraded => 'Maintenance',
-    };
-  }
-}
-
-class _OccupancyChart extends StatelessWidget {
-  final StationSnapshot station;
-
-  const _OccupancyChart({required this.station});
-
-  @override
-  Widget build(BuildContext context) {
-    final occupancy = station.availability * 100;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Connector occupancy',
-            style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 14),
-        Expanded(
-          child: PieChart(
-            PieChartData(
-              centerSpaceRadius: 54,
-              sectionsSpace: 4,
-              sections: [
-                PieChartSectionData(
-                  value: occupancy,
-                  color: FuelPayTheme.neonGreen,
-                  radius: 32,
-                  title: '${occupancy.toInt()}%',
-                  titleStyle: const TextStyle(
-                      color: Colors.black, fontWeight: FontWeight.w800),
-                ),
-                PieChartSectionData(
-                  value: 100 - occupancy,
-                  color: FuelPayTheme.charcoalCard,
-                  radius: 24,
-                  title: '',
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _Chip extends StatelessWidget {
-  final String label;
-  final Color color;
-
-  const _Chip({required this.label, required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.28)),
-      ),
-      child: Text(label,
-          style:
-              Theme.of(context).textTheme.labelMedium?.copyWith(color: color)),
-    );
-  }
-}
-
-class _InfoRow extends StatelessWidget {
-  final String label;
-  final String value;
-
-  const _InfoRow({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Text(label, style: Theme.of(context).textTheme.bodyMedium),
-        const Spacer(),
-        Text(value,
-            style: Theme.of(context)
-                .textTheme
-                .titleSmall
-                ?.copyWith(fontWeight: FontWeight.w700)),
-      ],
-    );
-  }
-}
-
-extension _FirstOrNullExtension<T> on Iterable<T> {
-  T? get firstOrNull => isEmpty ? null : first;
 }

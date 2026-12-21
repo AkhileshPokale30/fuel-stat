@@ -1,0 +1,30 @@
+project_id = "fuel-rewards-local"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 10000
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 17
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[auth]
+enabled = true
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["fule.stat://auth-callback"]
+
+# JWT validation is performed with auth.getUser in the payment handler, allowing
+# native Supabase signing keys. Webhooks authenticate raw bytes with HMAC instead.
+[functions.youpi-payments]
+verify_jwt = false
+
+[functions.youpi-webhook]
+verify_jwt = false

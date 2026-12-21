@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/config/environment.dart';
+import 'core/config/supabase_config.dart';
 import 'core/config/logger.dart';
 import 'core/config/router.dart';
 import 'core/theme/theme_extended.dart';
@@ -20,8 +21,12 @@ void main() async {
   // Initialize Hive local cache
   // TODO: Initialize Hive in Phase 7
 
-  // Initialize Firebase
-  // TODO: Initialize Firebase in Phase 3
+  try {
+    await SupabaseBootstrap.initialize();
+  } catch (_) {
+    AppLogger.warning(
+        'Supabase initialization unavailable. Check build configuration.');
+  }
 
   // Set preferred device orientations
   // TODO: Implement orientation settings
@@ -29,18 +34,17 @@ void main() async {
   runApp(const ProviderScope(child: FuelPayApp()));
 }
 
-class FuelPayApp extends StatelessWidget {
+class FuelPayApp extends ConsumerWidget {
   const FuelPayApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return MaterialApp.router(
-      title: 'FuelPay',
+      title: 'Fuel Stat',
       debugShowCheckedModeBanner: false,
-      theme: FuelPayTheme.darkTheme,
-      darkTheme: FuelPayTheme.darkTheme,
-      themeMode: ThemeMode.dark, // Default to dark theme
-      routerConfig: AppRouter.router,
+      theme: FuelPayTheme.lightTheme,
+      themeMode: ThemeMode.light,
+      routerConfig: ref.watch(routerProvider),
     );
   }
 }

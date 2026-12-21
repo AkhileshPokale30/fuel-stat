@@ -1,70 +1,105 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-
+import '../../features/auth/auth_gate.dart';
+import '../../features/auth/auth_providers.dart';
+import '../../features/auth/login_page.dart';
+import '../../features/fuel/fuel_providers.dart';
 import '../../features/navigation/app_shell.dart';
+import '../../features/rewards/fuel_passport.dart';
 import '../../features/stations/station_detail_page.dart';
+import '../../features/stations/stations_page.dart';
 
-/// Application-wide router configuration
-/// Routes will be added as we build each feature
-class AppRouter {
-  static final GoRouter router = GoRouter(
+/// Refresh the existing router on auth events without discarding its route stack.
+final routerProvider = Provider<GoRouter>((ref) {
+  final refresh = ValueNotifier<int>(0);
+  ref.listen(authStateProvider, (previous, next) {
+    if (previous?.valueOrNull != null &&
+        !next.isLoading &&
+        next.valueOrNull == null) {
+      // Auth loss may remove the Profile route before signOut's Future returns.
+      // Reset here as well so demo business data cannot outlive that session.
+      ref.read(fuelProvider.notifier).reset();
+    }
+    refresh.value++;
+  });
+  ref.listen(demoSessionProvider, (_, next) => refresh.value++);
+  final router = GoRouter(
     initialLocation: '/',
-    errorBuilder: (context, state) {
-      return Scaffold(body: Center(child: Text('Route error: ${state.error}')));
+    refreshListenable: refresh,
+    redirect: (context, state) {
+      final auth = ref.read(authStateProvider);
+      final demo = demoEntryEnabled && ref.read(demoSessionProvider);
+      final signedIn = demo || auth.valueOrNull != null;
+      final login = state.matchedLocation == '/login';
+      if (signedIn) return login ? '/' : null;
+      if (auth.isLoading) return null; // AuthGate blocks protected content.
+      return login ? null : '/login';
     },
+    errorBuilder: (context, state) => Scaffold(
+        body: Center(
+            child: TextButton(
+                onPressed: () => context.go('/'),
+                child: const Text('Page not found · Return Home')))),
     routes: [
       GoRoute(
-        path: '/',
-        name: 'splash',
-        builder: (context, state) {
-          return const AppShellPage();
-        },
-      ),
+          path: '/',
+          name: RouteNames.home,
+          builder: (context, state) => const AuthGate(child: AppShellPage())),
       GoRoute(
-        path: '/station/:stationId',
-        name: RouteNames.stationDetails,
-        pageBuilder: (context, state) {
-          final stationId = state.pathParameters['stationId'] ?? '';
-
-          return CustomTransitionPage<void>(
-            key: state.pageKey,
-            child: StationDetailPage(stationId: stationId),
-            transitionsBuilder:
-                (context, animation, secondaryAnimation, child) {
-              final fade =
-                  CurvedAnimation(parent: animation, curve: Curves.easeOut);
-              final slide =
-                  Tween<Offset>(begin: const Offset(0.08, 0), end: Offset.zero)
-                      .animate(fade);
-
-              return FadeTransition(
-                opacity: fade,
-                child: SlideTransition(position: slide, child: child),
-              );
-            },
-          );
-        },
-      ),
+          path: '/stations',
+          builder: (context, state) =>
+              const AuthGate(child: AppShellPage(initialIndex: 1))),
+      GoRoute(
+          path: '/station-map',
+          builder: (context, state) =>
+              const AuthGate(child: StationsPage(fullscreen: true))),
+      GoRoute(
+          path: '/rewards',
+          builder: (context, state) =>
+              const AuthGate(child: AppShellPage(initialIndex: 3))),
+      GoRoute(
+          path: '/pay',
+          builder: (context, state) => AuthGate(
+              child: AppShellPage(
+                  initialIndex: 2,
+                  stationId: state.uri.queryParameters['station']))),
+      GoRoute(
+          path: '/login',
+          name: RouteNames.login,
+          builder: (context, state) => const LoginPage()),
+      GoRoute(
+          path: '/passport',
+          name: RouteNames.passport,
+          builder: (context, state) =>
+              const AuthGate(child: FuelPassportPage())),
+      GoRoute(
+          path: '/station/:stationId',
+          name: RouteNames.stationDetails,
+          pageBuilder: (context, state) => CustomTransitionPage<void>(
+                key: state.pageKey,
+                child: AuthGate(
+                    child: StationDetailPage(
+                        stationId: state.pathParameters['stationId'] ?? '')),
+                transitionsBuilder:
+                    (context, animation, secondaryAnimation, child) =>
+                        FadeTransition(
+                            opacity: CurvedAnimation(
+                                parent: animation, curve: Curves.easeOut),
+                            child: child),
+              )),
     ],
   );
-}
+  ref.onDispose(() {
+    router.dispose();
+    refresh.dispose();
+  });
+  return router;
+});
 
-/// Route names - centralized for easy reference
 abstract class RouteNames {
-  static const String splash = 'splash';
-  static const String login = 'login';
-  static const String otp = 'otp';
-  static const String home = 'home';
-  static const String stations = 'stations';
-  static const String stationDetails = 'station-details';
-  static const String qrScanner = 'qr-scanner';
-  static const String payment = 'payment';
-  static const String paymentStatus = 'payment-status';
-  static const String wallet = 'wallet';
-  static const String rewards = 'rewards';
-  static const String profile = 'profile';
-  static const String referrals = 'referrals';
-  static const String analytics = 'analytics';
-  static const String merchant = 'merchant';
-  static const String fleet = 'fleet';
+  static const home = 'home';
+  static const login = 'login';
+  static const stationDetails = 'station-details';
+  static const passport = 'passport';
 }

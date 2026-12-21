@@ -22,7 +22,6 @@ class RewardTierBadge extends StatelessWidget {
       'silver' => const Color(0xFF8E99AD),
       'gold' => const Color(0xFFBE9B54),
       'platinum' => const Color(0xFFD5DCE8),
-      'diamond' => FuelPayTheme.accentSoft,
       _ => FuelPayTheme.accent,
     };
   }
@@ -174,7 +173,7 @@ class TierLadder extends StatelessWidget {
 
   const TierLadder({
     super.key,
-    this.tiers = const ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond'],
+    this.tiers = const ['Bronze', 'Silver', 'Gold', 'Platinum'],
     required this.currentTierIndex,
     this.tierCreditsRequired = const [0, 100, 500, 1500, 5000],
   });
@@ -185,7 +184,6 @@ class TierLadder extends StatelessWidget {
       'silver' => const Color(0xFF8E99AD),
       'gold' => const Color(0xFFBE9B54),
       'platinum' => const Color(0xFFD5DCE8),
-      'diamond' => FuelPayTheme.accentSoft,
       _ => FuelPayTheme.accent,
     };
   }

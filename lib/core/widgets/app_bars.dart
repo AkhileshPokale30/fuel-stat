@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../theme/theme_extended.dart';
+import 'fuel_stat_logo.dart';
 
 /// FuelPay Custom AppBar - Premium glassmorphic app bar
 class FuelPayAppBar extends StatelessWidget implements PreferredSizeWidget {
@@ -72,7 +73,14 @@ class FuelPayAppBar extends StatelessWidget implements PreferredSizeWidget {
                                     onPressed: onLeadingPressed ??
                                         () => Navigator.pop(context),
                                   )
-                                : const SizedBox(width: 48)),
+                                : title == 'Fuel Stat'
+                                    ? const SizedBox(
+                                        width: 48,
+                                        child: FuelStatLogo(
+                                            markOnly: true,
+                                            width: 32,
+                                            height: 36))
+                                    : const SizedBox(width: 48)),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(

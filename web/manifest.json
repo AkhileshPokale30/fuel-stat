@@ -1,6 +1,6 @@
 {
-    "name": "fuel_cred",
-    "short_name": "fuel_cred",
+    "name": "Fuel Stat",
+    "short_name": "Fuel Stat",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

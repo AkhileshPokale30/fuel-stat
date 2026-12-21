@@ -1,0 +1,5 @@
+{
+  "BACKEND_MODE": "supabase",
+  "SUPABASE_URL": "https://grapqkyuuphipnrzbrck.supabase.co",
+  "SUPABASE_PUBLISHABLE_KEY": ""
+}

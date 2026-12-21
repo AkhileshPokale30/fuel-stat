@@ -1,6 +1,5 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// FuelPay Theme Extension - Advanced glassmorphism effects
 extension FuelPayThemeExtension on ThemeData {
@@ -25,28 +24,30 @@ extension FuelPayThemeExtension on ThemeData {
   }
 }
 
-/// Premium dark fintech theme with glassmorphic design
+/// Fuel Stat's warm, editorial palette. Legacy colour aliases stay compatible.
 class FuelPayTheme {
   // Private constructor
   FuelPayTheme._();
 
   // ============ COLOR PALETTE ============
-  static const Color pageBackground = Color(0xFF0B1220);
-  static const Color surface = Color(0xFF111A2C);
-  static const Color surfaceAlt = Color(0xFF162033);
-  static const Color elevatedSurface = Color(0xFF1A2740);
-  static const Color accent = Color(0xFF4DA3FF);
-  static const Color accentSoft = Color(0xFF7CC4FF);
-  static const Color accentWarm = Color(0xFFF2B36F);
-  static const Color textPrimary = Color(0xFFF7FAFC);
-  static const Color textSecondary = Color(0xFFB5C2D6);
-  static const Color textTertiary = Color(0xFF7E8CA4);
-  static const Color successGreen = Color(0xFF2FBF71);
-  static const Color errorRed = Color(0xFFE86A6A);
-  static const Color warningOrange = Color(0xFFF0B35A);
+  static const Color pageBackground = Color(0xFFF6F5F0);
+  static const Color surface = Color(0xFFFFFFFF);
+  static const Color surfaceAlt = Color(0xFFEEF3EF);
+  static const Color elevatedSurface = Color(0xFFE2EDE7);
+  static const Color accent = Color(0xFF12614E);
+  static const Color accentSoft = Color(0xFF237E66);
+  static const Color accentWarm = Color(0xFF95600B);
+  static const Color amber = Color(0xFFF4C565);
+  static const Color ink = Color(0xFF123E32);
+  static const Color textPrimary = Color(0xFF172E28);
+  static const Color textSecondary = Color(0xFF52635D);
+  static const Color textTertiary = Color(0xFF68766F);
+  static const Color successGreen = Color(0xFF19734D);
+  static const Color errorRed = Color(0xFFB23D39);
+  static const Color warningOrange = Color(0xFF986008);
   static const Color transparentWhite = Color(0x12FFFFFF);
-  static const Color borderLight = Color(0xFF26324A);
-  static const Color borderDark = Color(0xFF121A29);
+  static const Color borderLight = Color(0xFFDAE2DA);
+  static const Color borderDark = Color(0xFFC8D5CD);
   static const Color blackBackground = pageBackground;
   static const Color charcoalCard = surface;
   static const Color darkSurface = surfaceAlt;
@@ -54,8 +55,8 @@ class FuelPayTheme {
   static const Color neonGreen = accent;
   static const Color neonGreenLight = accentSoft;
   static const Color electricBlue = accent;
-  static const Color electricBlueDark = Color(0xFF2E79D4);
-  static const Color accentPurple = Color(0xFF7C8DB5);
+  static const Color electricBlueDark = Color(0xFF124C3C);
+  static const Color accentPurple = Color(0xFF75608D);
 
   // ============ GRADIENTS ============
   static const LinearGradient neonGradient = LinearGradient(
@@ -85,10 +86,10 @@ class FuelPayTheme {
   // ============ SHADOW ============
   static final List<BoxShadow> glassmorphicShadow = [
     BoxShadow(
-      color: Colors.black.withValues(alpha: 0.3),
-      blurRadius: 16,
+      color: ink.withValues(alpha: 0.035),
+      blurRadius: 20,
       spreadRadius: 0,
-      offset: const Offset(0, 8),
+      offset: const Offset(0, 6),
     ),
   ];
 
@@ -103,16 +104,18 @@ class FuelPayTheme {
 
   static final List<BoxShadow> neonShadow = [
     BoxShadow(
-      color: neonGreen.withValues(alpha: 0.3),
-      blurRadius: 20,
+      color: neonGreen.withValues(alpha: 0.10),
+      blurRadius: 14,
       spreadRadius: 0,
       offset: const Offset(0, 0),
     ),
   ];
 
   // ============ THEME DATA ============
-  static ThemeData get darkTheme {
-    final colorScheme = const ColorScheme.dark(
+  static ThemeData get darkTheme => lightTheme;
+
+  static ThemeData get lightTheme {
+    final colorScheme = const ColorScheme.light(
       primary: accent,
       secondary: accentSoft,
       tertiary: accentWarm,
@@ -126,7 +129,7 @@ class FuelPayTheme {
 
     return ThemeData(
       useMaterial3: true,
-      brightness: Brightness.dark,
+      brightness: Brightness.light,
       colorScheme: colorScheme,
       primaryColor: accent,
       scaffoldBackgroundColor: pageBackground,
@@ -135,7 +138,7 @@ class FuelPayTheme {
       highlightColor: accentSoft.withValues(alpha: 0.08),
       visualDensity: VisualDensity.adaptivePlatformDensity,
 
-      fontFamily: GoogleFonts.inter().fontFamily,
+      fontFamily: 'Inter', // Bundled font: no network needed for the demo.
 
       iconTheme: const IconThemeData(color: textPrimary, size: 22),
       primaryIconTheme: const IconThemeData(color: accent, size: 22),
@@ -269,6 +272,7 @@ class FuelPayTheme {
             borderRadius: BorderRadius.circular(16),
           ),
           textStyle: const TextStyle(
+            fontFamily: 'Inter',
             fontSize: 16,
             fontWeight: FontWeight.w600,
             letterSpacing: 0.5,
@@ -283,14 +287,16 @@ class FuelPayTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
-          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          textStyle: const TextStyle(
+              fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w600),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: accent,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          textStyle: const TextStyle(
+              fontFamily: 'Inter', fontSize: 14, fontWeight: FontWeight.w600),
         ),
       ),
 
@@ -354,7 +360,7 @@ class FuelPayTheme {
         disabledColor: darkSurface,
         selectedColor: accent.withValues(alpha: 0.14),
         secondarySelectedColor: accentSoft.withValues(alpha: 0.14),
-        labelStyle: const TextStyle(color: textPrimary),
+        labelStyle: const TextStyle(fontFamily: 'Inter', color: textPrimary),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         side: const BorderSide(color: borderLight, width: 0.5),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),

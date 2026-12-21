@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/app_backend_snapshot.dart';
 
+// Legacy EV showcase, retained for compatibility. Fuel demo screens exclusively
+// consume features/fuel/fuel_providers.dart and never start this polling stream.
 final backendRepositoryProvider = Provider<BackendRepository>((ref) {
   return const BackendRepository();
 });
@@ -38,7 +40,7 @@ class BackendRepository {
       tierName: switch (cycle % 3) {
         0 => 'Platinum',
         1 => 'Gold',
-        _ => 'Diamond',
+        _ => 'Silver',
       },
       tierProgress: 0.62 + (cycle % 2) * 0.08,
       walletBalance: 2865.40 + cycleOffset * 40,

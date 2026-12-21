@@ -32,6 +32,22 @@ migrate_working_dir/
 .pub/
 /build/
 /coverage/
+/tools/firestore/node_modules/
+/functions/node_modules/
+/functions/lib/
+/tools/supabase/node_modules/
+/tools/youpi/runtime/
+/config/supabase.local.json
+/config/google-services.fule-stat.20261005.backup.json
+/supabase/.temp/
+/supabase/.branches/
+/functions/.env*
+!/functions/.env.example
+**/*firebase-adminsdk*.json
+**/*service-account*.json
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
 
 # Symbolication related
 app.*.symbols
@@ -55,7 +71,14 @@ app.*.map.json
 
 # Android local configuration
 /android/local.properties
+/android/app/google-services.json
+/google-services*.json
 /android/.gradle/
+**/*.a.conf
+**/*.a.olf
+**/*.i.conf
+**/*.i.olf
+/android/app/src/**/assets/mappls-conf.txt
 /android/captures/
 
 # iOS generated/local files

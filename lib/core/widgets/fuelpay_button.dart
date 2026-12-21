@@ -66,7 +66,20 @@ class _FuelPayButtonState extends State<FuelPayButton>
         scale: Tween<double>(begin: 1.0, end: 0.95).animate(
           CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
         ),
-        child: _buildButton(),
+        child: Semantics(
+          button: true,
+          enabled: widget.isEnabled && !widget.isLoading,
+          child: Opacity(
+            opacity: widget.isEnabled ? 1 : 0.45,
+            child: IconTheme(
+              data: IconThemeData(
+                  color: widget.variant == FuelPayButtonVariant.primary
+                      ? Colors.white
+                      : FuelPayTheme.accent),
+              child: _buildButton(),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -104,7 +117,7 @@ class _FuelPayButtonState extends State<FuelPayButton>
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
                   valueColor: AlwaysStoppedAnimation<Color>(
-                    FuelPayTheme.blackBackground,
+                    Colors.white,
                   ),
                 ),
               )
@@ -115,12 +128,14 @@ class _FuelPayButtonState extends State<FuelPayButton>
                     widget.icon!,
                     const SizedBox(width: 8),
                   ],
-                  Text(
+                  Flexible(
+                      child: Text(
                     widget.label,
+                    textAlign: TextAlign.center,
                     style: theme.textTheme.labelLarge?.copyWith(
-                      color: FuelPayTheme.blackBackground,
+                      color: Colors.white,
                     ),
-                  ),
+                  )),
                 ],
               ),
       ),
@@ -154,12 +169,14 @@ class _FuelPayButtonState extends State<FuelPayButton>
                     widget.icon!,
                     const SizedBox(width: 8),
                   ],
-                  Text(
+                  Flexible(
+                      child: Text(
                     widget.label,
+                    textAlign: TextAlign.center,
                     style: theme.textTheme.labelLarge?.copyWith(
                       color: FuelPayTheme.electricBlue,
                     ),
-                  ),
+                  )),
                 ],
               ),
       ),
@@ -197,14 +214,16 @@ class _FuelPayButtonState extends State<FuelPayButton>
                     widget.icon!,
                     const SizedBox(width: 8),
                   ],
-                  Text(
+                  Flexible(
+                      child: Text(
                     widget.label,
+                    textAlign: TextAlign.center,
                     style: theme.textTheme.labelLarge?.copyWith(
                       color: widget.isEnabled
                           ? FuelPayTheme.neonGreen
                           : FuelPayTheme.textTertiary,
                     ),
-                  ),
+                  )),
                 ],
               ),
       ),
@@ -233,12 +252,14 @@ class _FuelPayButtonState extends State<FuelPayButton>
                     widget.icon!,
                     const SizedBox(width: 8),
                   ],
-                  Text(
+                  Flexible(
+                      child: Text(
                     widget.label,
+                    textAlign: TextAlign.center,
                     style: theme.textTheme.labelLarge?.copyWith(
                       color: FuelPayTheme.neonGreen,
                     ),
-                  ),
+                  )),
                 ],
               ),
       ),
@@ -277,12 +298,14 @@ class _FuelPayButtonState extends State<FuelPayButton>
                     widget.icon!,
                     const SizedBox(width: 8),
                   ],
-                  Text(
+                  Flexible(
+                      child: Text(
                     widget.label,
+                    textAlign: TextAlign.center,
                     style: theme.textTheme.labelLarge?.copyWith(
                       color: Colors.white,
                     ),
-                  ),
+                  )),
                 ],
               ),
       ),

@@ -54,16 +54,39 @@ jobs:
           cache: true
 
       - name: Install dependencies
-        run: flutter pub get
+        # The local .env is intentionally not versioned.
+        # Only the public/example defaults belong in a build environment.
+        run: |
+          cp .env.example .env
+          flutter pub get
 
       - name: Run tests
         run: flutter test
 
+      - name: Prepare Supabase client configuration
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          from urllib.parse import urlparse
+          url = os.environ.get('SUPABASE_URL', '')
+          key = os.environ.get('SUPABASE_PUBLISHABLE_KEY', '')
+          parsed = urlparse(url)
+          if parsed.scheme != 'https' or not parsed.hostname or parsed.username or not key.startswith('sb_publishable_') or len(key) <= len('sb_publishable_'):
+              raise SystemExit('Set repository variables SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY to client-safe project configuration.')
+          Path('config/supabase.local.json').write_text(json.dumps({
+              'BACKEND_MODE': 'supabase', 'SUPABASE_URL': url, 'SUPABASE_PUBLISHABLE_KEY': key
+          }), encoding='utf-8')
+          PY
+
       - name: Build Android APK (release)
-        run: flutter build apk --release
+        run: flutter build apk --release --dart-define-from-file=config/supabase.local.json
 
       - name: Build Android App Bundle (release)
-        run: flutter build appbundle --release
+        run: flutter build appbundle --release --dart-define-from-file=config/supabase.local.json
 
       - name: Prepare release artifacts
         run: |
@@ -83,7 +106,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.RELEASE_TAG }}
-          name: FuelPay ${{ env.RELEASE_TAG }}
+          name: Fuel Stat ${{ env.RELEASE_TAG }}
           prerelease: ${{ inputs.prerelease || false }}
           draft: ${{ inputs.draft || false }}
           generate_release_notes: true

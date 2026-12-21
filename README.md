@@ -1,146 +1,53 @@
-# FuelPay
+# Fuel Stat
 
-FuelPay is a premium Flutter fintech app for fuel payments, reward tracking, wallet management, and station-based checkout flows. The app is being built with a clean architecture approach and a modular, feature-first structure so each domain can evolve independently.
+Flutter Android fuel rewards app with Riverpod, GoRouter, repository/domain boundaries, Supabase Auth and PostgreSQL, plus an isolated offline demo.
 
-## What FuelPay Does
+Navigation: **Home, Stations, Pay, Fuel Points, Profile**. Verified partner fuel transactions drive the Tank Meter, Fuel Points, four monthly mission objectives and one monthly Fuel Stamp. A single current vehicle is required before payment.
 
-- Pay for fuel with UPI-backed payment flows
-- Track fuel spend, reward credits, and transaction history
-- Unlock tier-based rewards from Bronze to Diamond
-- Validate station transactions with QR and geofence checks
-- Support wallet, analytics, merchant, and fraud-prevention flows
+Read the [restructuring report](docs/FUEL_STAT_RESTRUCTURE.md) for the points/tier policy, safe schema transition, changed files, validation and production payment TODO. Follow [Supabase Auth setup](docs/SUPABASE_AUTH.md) for the current authentication configuration. Older Firebase/phase documents are retained as historical references.
 
-## Current Status
+## Run and validate
 
-FuelPay is under active development. The repository currently includes:
+On the current Windows machine Flutter is installed at `D:\EV\flutter`:
 
-- Core configuration and environment handling
-- Centralized routing and logging
-- Premium dark theme and glassmorphic design system
-- Reusable UI widgets and shared component library
-- Phase-based documentation and branch workflow
+```powershell
+$env:Path = 'D:\EV\flutter\bin;' + $env:Path
+Copy-Item .env.example .env
+flutter pub get
+flutter analyze
+flutter test
+flutter build apk --release --dart-define-from-file=config/supabase.local.json
+```
 
-## Tech Stack
+Debug builds offer **Continue as Demo User**. See [demo walkthrough](docs/DEMO.md). The Pay tab supports [phone UPI tests and optional local YouPI checkout](docs/YOUPI_TEST_PAYMENTS.md). The phone test APK opens a UPI app directly with a ₹1 default, with an in-app QR fallback; no PC or USB is required. Direct UPI outcomes remain unverified. The optional YouPI gateway uses signed webhook confirmation. Personal-account tests award no fuel or rewards. Production fuel settlement and evidence verification remain pending.
 
-- Flutter 3.x
-- Dart 3.9+
-- Riverpod
-- GoRouter
-- Dio
-- Hive
-- Flutter Secure Storage
-- Firebase
-- Razorpay Flutter
-- Google Maps Flutter
-- Geolocator
-- Lottie
-- Google Fonts
+Release builds require the ignored `config/supabase.local.json` containing the project HTTPS URL and client-safe publishable key. On Windows, `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build_android_release.ps1` validates this file and supplies it to Flutter. Android release builds fail early when these settings are absent. GitHub releases require repository variables `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`; no secret/service-role key belongs in an app build.
+
+Local `.env`, Firebase client configuration, payment backend environments and
+Mappls licence files are excluded from Git. Copy the environment example only
+when setting up a new checkout; keep an existing local `.env` intact. For native
+maps, follow [Mappls setup](docs/MAPPLS.md) and supply a licence matching your
+package and signing certificate. The latest changes are documented in
+[brand prices and Nayara discovery](docs/BRAND_PRICES.md).
+
+```powershell
+# Local SQL/PLpgSQL/RLS regression tests (PGlite)
+cd tools/supabase
+npm.cmd test
+# Retained Firebase trusted-policy tests
+cd ../../functions
+npm.cmd test
+npm.cmd run test:emulator
+```
 
 ## Architecture
 
-The project follows a clean architecture layout:
+- `lib/core`: config, routing, theme and shared widgets.
+- `lib/features`: Home, Stations, payments, Fuel Points, Profile, passport and onboarding.
+- `lib/backend/domain`: persistent integer-unit models and shared estimate policy.
+- `lib/backend/repositories`: authenticated Supabase repository interfaces and implementations.
+- `supabase/migrations`: RLS schema and trusted transactional processing.
+- `functions`: retained Firebase trusted processing and local emulator tests.
+- `test`: domain, repository, auth, payment and end-to-end demo tests.
 
-- `lib/core` for shared configuration, theme, utilities, and widgets
-- `lib/features` for feature-specific modules
-- `lib/main.dart` for application bootstrap
-
-## Project Structure
-
-```text
-lib/
-├── core/
-│   ├── config/
-│   ├── theme/
-│   ├── utils/
-│   └── widgets/
-├── features/
-└── main.dart
-```
-
-## Key UI Systems
-
-- Glassmorphic cards and surfaces
-- Custom app bars and premium buttons
-- Styled text fields and OTP input
-- Loading, empty, and error states
-- Gamification widgets for tiers and streaks
-
-## Getting Started
-
-### Prerequisites
-
-- Flutter SDK installed
-- Dart SDK compatible with the Flutter installation
-- Android Studio, Xcode, or VS Code depending on target platform
-
-### Install Dependencies
-
-```bash
-flutter pub get
-```
-
-### Run the App
-
-```bash
-flutter run
-```
-
-### Run Tests
-
-```bash
-flutter test
-```
-
-## GitHub Releases
-
-This repository includes a GitHub Actions workflow that builds Android release binaries and uploads them to GitHub Releases.
-
-Release assets generated:
-
-- `app-release.apk`
-- `app-release.aab`
-- `checksums.txt` (SHA-256 checksums)
-
-### Publish via Tag (recommended)
-
-```bash
-git tag v1.0.0
-git push origin v1.0.0
-```
-
-### Publish Manually
-
-Go to Actions → **Flutter Release** → **Run workflow** and provide:
-
-- `tag` (example: `v1.0.1`)
-- `prerelease` true/false
-- `draft` true/false
-
-Users can download binaries from the Releases page after the workflow completes.
-
-## Documentation
-
-- [Project Status](PROJECT_STATUS.md)
-- [Architecture Guide](docs/ARCHITECTURE.md)
-- [Full Project Overview](FUELPAY_README.md)
-
-## Contributing
-
-Contributions should follow the feature-branch workflow used in this repository.
-
-1. Create a feature branch from `develop`
-2. Make focused commits with clear messages
-3. Keep changes scoped to the current phase or fix
-4. Open a pull request back into `develop`
-5. Merge only after validation passes
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the full workflow.
-
-## Security and Privacy
-
-- Security reporting: [SECURITY.md](SECURITY.md)
-- Privacy policy: [PRIVACY_POLICY.md](PRIVACY_POLICY.md)
-
-## License
-
-FuelPay is released under the [MIT License](LICENSE).
+The package name `ev_stat` and Android applicationId `fule.stat` remain stable. The vehicle-only migration `20261006005000_single_vehicle_metadata.sql` was deployed to fix Add Vehicle. Reward/payment policy `20261006010000_fuel_stat_policy_v2.sql` remains prepared and locally tested, not deployed. See [vehicle save fix](docs/VEHICLE_SAVE_FIX.md). Existing accrued reward data or duplicate vehicles require an audited migration; the migration never deletes or silently recalculates them.

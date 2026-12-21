@@ -8,19 +8,7 @@ abstract class AppConstants {
   // Geofencing
   static const double geofenceRadius = 100.0; // meters
 
-  // Rewards System
-  static const double creditsPerRupee = 1 / 200; // ₹200 = 1 FuelCredit
-  static const int maxDailyRewards = 50;
-  static const int maxMonthlyRewards = 500;
-
-  // Reward Tiers
-  static const Map<String, dynamic> rewardTiers = {
-    'bronze': {'minCredits': 0, 'maxCredits': 99, 'multiplier': 1.0},
-    'silver': {'minCredits': 100, 'maxCredits': 499, 'multiplier': 1.25},
-    'gold': {'minCredits': 500, 'maxCredits': 1499, 'multiplier': 1.5},
-    'platinum': {'minCredits': 1500, 'maxCredits': 4999, 'multiplier': 2.0},
-    'diamond': {'minCredits': 5000, 'maxCredits': null, 'multiplier': 3.0},
-  };
+  // Fuel points and stamp tiers live in features/rewards/reward_models.dart.
 
   // Session & Security
   static const Duration tokenRefreshThreshold = Duration(minutes: 5);
@@ -32,11 +20,6 @@ abstract class AppConstants {
   static const String keyUserId = 'user_id';
   static const String keyDeviceId = 'device_id';
   static const String keyIsLoggedIn = 'is_logged_in';
-
-  // Firebase
-  static const String fcmTopicPayments = 'payments';
-  static const String fcmTopicRewards = 'rewards';
-  static const String fcmTopicPromotions = 'promotions';
 
   // Pagination
   static const int paginationPageSize = 20;

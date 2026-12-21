@@ -1,0 +1,117 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function owns(uid) { return signedIn() && request.auth.uid == uid; }
+    function ownExisting() { return signedIn() && resource.data.userId == request.auth.uid; }
+    function optionalOwnDocument() { return signedIn() && (resource == null || ownExisting()); }
+    function text(value, maxLength) {
+      return value is string && value.size() <= maxLength;
+    }
+    function nullableText(value, maxLength) {
+      return value == null || text(value, maxLength);
+    }
+    function profileValid(d, uid) {
+      return d.keys().hasAll(['id','displayName','email','photoUrl','phoneNumber','createdAt','updatedAt'])
+        && d.keys().hasOnly(['id','displayName','email','photoUrl','phoneNumber','createdAt','updatedAt'])
+        && d.id == uid && text(d.displayName, 100) && text(d.email, 320)
+        && nullableText(d.photoUrl, 2048) && nullableText(d.phoneNumber, 32)
+        && d.createdAt is timestamp && d.updatedAt == request.time;
+    }
+    match /users/{uid} {
+      allow read: if owns(uid);
+      allow create: if owns(uid) && profileValid(request.resource.data, uid)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.email == request.auth.token.get('email', '');
+      allow update: if owns(uid) && profileValid(request.resource.data, uid)
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['displayName','photoUrl','phoneNumber','updatedAt']);
+      allow delete: if false;
+      match /vehicles/{vehicleId} {
+        function validVehicle(d) {
+          return d.keys().hasAll(['id','userId','nickname','registrationNumber','vehicleType','fuelType','createdAt','updatedAt'])
+            && d.keys().hasOnly(['id','userId','nickname','registrationNumber','vehicleType','fuelType','createdAt','updatedAt'])
+            && d.id == vehicleId && d.userId == uid
+            && text(d.nickname, 100) && d.nickname.size() > 0
+            && text(d.registrationNumber, 32) && d.registrationNumber.size() > 0
+            && text(d.vehicleType, 32) && d.vehicleType.size() > 0
+            && d.fuelType in ['petrol','diesel']
+            && d.createdAt is timestamp && d.updatedAt == request.time;
+        }
+        allow read: if owns(uid);
+        allow create: if owns(uid) && validVehicle(request.resource.data)
+          && request.resource.data.createdAt == request.time;
+        allow update: if owns(uid) && validVehicle(request.resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['nickname','registrationNumber','vehicleType','fuelType','updatedAt']);
+        allow delete: if owns(uid);
+      }
+    }
+    match /stations/{stationId} {
+      allow get: if signedIn() && (resource == null || resource.data.active == true);
+      allow list: if signedIn() && resource.data.active == true;
+      allow write: if false;
+    }
+    match /fuel_transactions/{transactionId} {
+      function validSubmission(d) {
+        let vehicle = get(/databases/$(database)/documents/users/$(request.auth.uid)/vehicles/$(d.vehicleId)).data;
+        let station = get(/databases/$(database)/documents/stations/$(d.stationId)).data;
+        let difference = d.amountPaise * 1000 - d.quantityMl * d.pricePerLitrePaise;
+        return d.keys().hasAll(['id','userId','vehicleId','stationId','fuelType','amountPaise','quantityMl','pricePerLitrePaise','status','pointsEarned','createdAt','verifiedAt'])
+          && d.keys().hasOnly(['id','userId','vehicleId','stationId','fuelType','amountPaise','quantityMl','pricePerLitrePaise','status','pointsEarned','createdAt','verifiedAt'])
+          && d.id == transactionId && text(d.id, 128) && d.userId == request.auth.uid
+          && text(d.vehicleId, 128) && text(d.stationId, 128)
+          && vehicle.userId == request.auth.uid && d.fuelType == vehicle.fuelType
+          && d.fuelType in ['petrol','diesel'] && station.active == true
+          && d.amountPaise is int && d.amountPaise >= 10000 && d.amountPaise <= 1000000
+          && d.quantityMl is int && d.quantityMl > 0 && d.quantityMl <= 200000
+          && d.pricePerLitrePaise is int && d.pricePerLitrePaise > 0 && d.pricePerLitrePaise <= 100000
+          && d.pricePerLitrePaise == (d.fuelType == 'petrol' ? station.petrolPricePaise : station.dieselPricePaise)
+          && difference >= -d.pricePerLitrePaise && difference <= d.pricePerLitrePaise
+          && d.status == 'pending' && d.pointsEarned is int && d.pointsEarned == 0
+          && d.verifiedAt == null && d.createdAt == request.time;
+      }
+      allow read: if ownExisting();
+      allow create: if signedIn() && validSubmission(request.resource.data);
+      allow update, delete: if false;
+    }
+    match /reward_accounts/{uid} {
+      allow read: if owns(uid);
+      // The only client write is missing-account initialization at exactly zero.
+      allow create: if owns(uid)
+        && request.resource.data.keys().hasAll(['userId','availablePoints','lifetimePoints','currentTier','stampsCompleted','updatedAt'])
+        && request.resource.data.keys().hasOnly(['userId','availablePoints','lifetimePoints','currentTier','stampsCompleted','updatedAt'])
+        && request.resource.data.userId == uid
+        && request.resource.data.availablePoints is int && request.resource.data.availablePoints == 0
+        && request.resource.data.lifetimePoints is int && request.resource.data.lifetimePoints == 0
+        && request.resource.data.currentTier == 'bronze'
+        && request.resource.data.stampsCompleted is int && request.resource.data.stampsCompleted == 0
+        && request.resource.data.updatedAt == request.time;
+      allow update, delete: if false;
+    }
+    match /reward_ledger/{id} {
+      allow read: if ownExisting();
+      allow write: if false;
+    }
+    match /monthly_progress/{id} {
+      allow get: if optionalOwnDocument();
+      allow list: if ownExisting();
+      allow write: if false;
+    }
+    match /passports/{id} {
+      allow get: if optionalOwnDocument();
+      allow list: if ownExisting();
+      allow write: if false;
+    }
+    match /rewards/{id} {
+      allow get: if signedIn() && (resource == null || resource.data.active == true);
+      allow list: if signedIn() && resource.data.active == true;
+      allow write: if false;
+    }
+    match /redemptions/{id} {
+      allow read: if ownExisting();
+      allow write: if false;
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}
