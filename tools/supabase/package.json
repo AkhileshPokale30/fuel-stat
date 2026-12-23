@@ -2,6 +2,6 @@
   "name": "fuel-rewards-postgres-tests",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node --test --test-concurrency=1 database.test.mjs" },
+  "scripts": { "test": "node --test --test-concurrency=1 database.test.mjs razorpay.test.mjs" },
   "devDependencies": { "@electric-sql/pglite": "0.5.8" }
 }

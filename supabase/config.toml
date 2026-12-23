@@ -28,3 +28,9 @@ verify_jwt = false
 
 [functions.youpi-webhook]
 verify_jwt = false
+
+# Each payment request is authenticated with auth.getUser; webhooks verify HMAC.
+[functions.razorpay-payments]
+verify_jwt = false
+[functions.razorpay-webhook]
+verify_jwt = false

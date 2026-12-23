@@ -151,14 +151,26 @@ test('YouPI test payment IDs cannot satisfy a fuel payment claim', async () => {
     error => error.code === '23503');
 });
 
-test('all twelve tables have RLS and anonymous access is denied', async () => {
+test('all thirteen tables have RLS and anonymous access is denied', async () => {
   const tables = await rows("select relname,relrowsecurity from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and relkind='r'");
-  assert.equal(tables.length, 12);
+  assert.equal(tables.length, 13);
   assert.ok(tables.every(t => t.relrowsecurity));
   const publication = await one("select pubinsert,pubupdate,pubdelete,pubtruncate from pg_publication where pubname='supabase_realtime'");
   assert.deepEqual(publication,{pubinsert:true,pubupdate:true,pubdelete:false,pubtruncate:false});
   for (const table of tables) await denied(() => asUser(alice, tx => tx.query(`select * from public.${table.relname}`), {}, 'anon'));
   await denied(() => asUser(alice, tx => tx.query('select public.bootstrap_profile($1)', ['Unsafe']), {}, 'anon'));
+});
+
+test('captured Razorpay sandbox receipts cannot claim fuel or award points',async()=>{
+  const id=randomUUID();
+  await db.query("select reserve_razorpay_test_payment($1,$2,101,'card')",[alice,id]);
+  await db.query("select attach_razorpay_test_order($1,'order_fixture')",[id]);
+  await db.query("select apply_razorpay_test_payment($1,'order_fixture','pay_fixture',101,'captured')",[id]);
+  assert.equal((await account()).available_points,0);
+  assert.equal((await rows('select * from reward_ledger')).length,0);
+  await assert.rejects(()=>db.query(`insert into fuel_transactions(id,user_id,vehicle_id,station_id,
+    fuel_type,amount_paise,quantity_ml,price_per_litre_paise,payment_id)
+    values($1,$2,$3,$4,'petrol',10000,1000,10000,$5)`,[randomUUID(),alice,vehicleA,station,id]),e=>e.code==='23503');
 });
 test('Supabase native UUID ownership and issuer/audience isolation apply to reads and RPCs', async () => {
   await fuel({uid: bob});

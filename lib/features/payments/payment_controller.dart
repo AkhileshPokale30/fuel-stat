@@ -13,6 +13,7 @@ import '../fuel/fuel_providers.dart';
 import 'payment_service.dart';
 import 'youpi_payment_service.dart';
 import 'phone_upi_payment_service.dart';
+import 'razorpay_payment_service.dart';
 
 final paymentServiceProvider = Provider<PaymentService>((ref) {
   if (ref.watch(backendModeProvider) == BackendMode.demo) {
@@ -20,6 +21,12 @@ final paymentServiceProvider = Provider<PaymentService>((ref) {
   }
   final user = ref.watch(authStateProvider).valueOrNull;
   if (user == null) return PendingPaymentService();
+  if (const bool.fromEnvironment('RAZORPAY_ENABLED')) {
+    final driver = RazorpaySdkDriver();
+    ref.onDispose(driver.dispose);
+    return RazorpayPaymentService.hosted(
+        ref.watch(supabaseSessionProvider), driver);
+  }
   final receiver = UpiTestReceiver.fromEnvironment();
   if (receiver.isConfigured) {
     return PhoneUpiPaymentService(userId: user.uid, receiver: receiver);
@@ -153,7 +160,7 @@ class FuelPaymentController extends StateNotifier<FuelPaymentState> {
     if (service is CheckoutPaymentService) {
       if (amountPaise < 100 ||
           amountPaise > 10000 ||
-          method != PaymentMethod.upi) {
+          (method != PaymentMethod.upi && service is! RazorpayPaymentService)) {
         throw ArgumentError(
             'Test payments support UPI amounts from ₹1 to ₹100');
       }
@@ -239,7 +246,7 @@ class FuelPaymentController extends StateNotifier<FuelPaymentState> {
       _status(PaymentStatus.failed,
           message: error is PaymentFailure
               ? error.message
-              : 'YouPI test checkout is unavailable. Finish gateway setup or check your connection, then retry.');
+              : 'Test checkout is unavailable. Check your connection and retry.');
     }
   }
 
@@ -255,6 +262,19 @@ class FuelPaymentController extends StateNotifier<FuelPaymentState> {
       _status(PaymentStatus.awaitingPayment,
           message:
               'Unable to check payment yet. Your checkout is saved; check again before starting another payment.');
+    }
+  }
+
+  Future<void> resumeRazorpayCheckout() async {
+    final checkout = service;
+    final id = state.result?.paymentId;
+    if (checkout is! RazorpayPaymentService || id == null || state.busy) return;
+    _status(PaymentStatus.processing);
+    try {
+      _receiveCheckout(await checkout.resume(id));
+    } catch (_) {
+      _status(PaymentStatus.awaitingPayment,
+          message: 'Checkout is saved. Check status before retrying.');
     }
   }
 

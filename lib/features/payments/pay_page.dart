@@ -17,6 +17,8 @@ import '../rewards/reward_models.dart';
 import 'payment_controller.dart';
 import 'payment_service.dart';
 import 'phone_upi_payment_service.dart';
+import 'razorpay_payment_service.dart';
+import 'razorpay_receipts.dart';
 
 final checkoutLauncherProvider = Provider<Future<bool> Function(Uri)>(
     (ref) => (uri) => launchUrl(uri, mode: LaunchMode.externalApplication));
@@ -60,8 +62,11 @@ class _PayPageState extends ConsumerState<PayPage> with WidgetsBindingObserver {
       _amount.text = '1';
     }
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(fuelPaymentProvider.notifier).restoreCheckout();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (mounted) {
+        await ref.read(fuelPaymentProvider.notifier).restoreCheckout();
+        _syncRazorpayAmount();
+      }
     });
   }
 
@@ -124,6 +129,12 @@ class _PayPageState extends ConsumerState<PayPage> with WidgetsBindingObserver {
       required int? amountPaise,
       required PaymentMethod method}) async {
     final current = ref.read(fuelPaymentProvider);
+    if (current.pendingCheckout &&
+        ref.read(paymentServiceProvider) is RazorpayPaymentService) {
+      await ref.read(fuelPaymentProvider.notifier).resumeRazorpayCheckout();
+      _syncRazorpayAmount();
+      return;
+    }
     if (current.pendingCheckout && current.result?.checkoutUrl != null) {
       await _openCheckout(current.result!.checkoutUrl!);
       return;
@@ -136,12 +147,25 @@ class _PayPageState extends ConsumerState<PayPage> with WidgetsBindingObserver {
         amountPaise: amountPaise,
         method: method);
     if (!mounted) return;
+    _syncRazorpayAmount();
     final payment = ref.read(fuelPaymentProvider);
     if (payment.pendingCheckout && payment.result?.checkoutUrl != null) {
       await _openCheckout(payment.result!.checkoutUrl!);
     } else if (payment.message != null) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(payment.message!)));
+    }
+  }
+
+  void _syncRazorpayAmount() {
+    if (!mounted ||
+        ref.read(paymentServiceProvider) is! RazorpayPaymentService) {
+      return;
+    }
+    final request = ref.read(fuelPaymentProvider).request;
+    if (request != null) {
+      setState(() => _amount.text = (request.amountPaise / 100)
+          .toStringAsFixed(request.amountPaise % 100 == 0 ? 0 : 2));
     }
   }
 
@@ -179,6 +203,7 @@ class _PayPageState extends ConsumerState<PayPage> with WidgetsBindingObserver {
     final demo = ref.watch(backendModeProvider) == BackendMode.demo;
     final testCheckout = service is CheckoutPaymentService;
     final phoneCheckout = service is PhoneUpiPaymentService;
+    final razorpayCheckout = service is RazorpayPaymentService;
     final standalone =
         service is CheckoutPaymentService && !service.requiresFuelContext;
     final locked = payment.locked;
@@ -231,7 +256,8 @@ class _PayPageState extends ConsumerState<PayPage> with WidgetsBindingObserver {
               ]),
         ),
         const FuelSectionTitle('Membership is coming soon',
-            subtitle: 'Plans, pricing and benefits will be announced here.'),
+            subtitle:
+                'Planned price: ₹1. Validity, benefits and renewal details are being finalised.'),
         const PremiumCard(
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Icon(Icons.stars_outlined, color: FuelPayTheme.accent),
@@ -244,6 +270,42 @@ class _PayPageState extends ConsumerState<PayPage> with WidgetsBindingObserver {
     }
     return FuelPage(title: 'Pay', children: [
       _paymentTabs(locked || paidRetry),
+      if (razorpayCheckout)
+        Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                    colors: [Color(0xFF082C3C), Color(0xFF0C5A4A)]),
+                borderRadius: BorderRadius.circular(28)),
+            child: const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(children: [
+                    Icon(Icons.shield_outlined, color: Colors.white),
+                    SizedBox(width: 10),
+                    Expanded(
+                        child: Text('FUEL STAT PAY',
+                            style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1.2))),
+                    Text('TEST MODE',
+                        style: TextStyle(
+                            color: Color(0xFFF2D36B),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800))
+                  ]),
+                  SizedBox(height: 24),
+                  Text('A smoother way\nto refuel.',
+                      style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 30,
+                          height: 1.1,
+                          fontWeight: FontWeight.w800)),
+                  SizedBox(height: 12),
+                  Text('Secure checkout powered by Razorpay',
+                      style: TextStyle(color: Colors.white70)),
+                ])),
       if (!testCheckout)
         const Text(
             '01  CHOOSE STATION     /     02  ENTER AMOUNT     /     03  PAY',
@@ -252,16 +314,24 @@ class _PayPageState extends ConsumerState<PayPage> with WidgetsBindingObserver {
                 fontWeight: FontWeight.w700,
                 color: FuelPayTheme.accent,
                 letterSpacing: 0.6)),
-      FuelSectionTitle(testCheckout ? 'UPI TEST PAYMENT' : 'FUEL PAYMENT',
+      FuelSectionTitle(
+          razorpayCheckout
+              ? 'Try your first checkout'
+              : testCheckout
+                  ? 'UPI TEST PAYMENT'
+                  : 'FUEL PAYMENT',
           subtitle: testCheckout
-              ? phoneCheckout
-                  ? 'Pay directly using a UPI app on this phone.'
-                  : 'YouPI checkout to the configured test account.'
+              ? razorpayCheckout
+                  ? 'Choose ₹1–₹100 to test the payment experience.'
+                  : phoneCheckout
+                      ? 'Pay directly using a UPI app on this phone.'
+                      : 'YouPI checkout to the configured test account.'
               : 'Verified fuel. Fuel Points. A stamp closer.'),
       if (testCheckout)
-        const PremiumCard(
-            child: Text(
-                'This test transfers real money to a personal account. It does not pay a fuel station or earn fuel, points or stamps. Confirm the payee in your UPI app before paying.')),
+        PremiumCard(
+            child: Text(razorpayCheckout
+                ? 'Test Mode simulates payments. No real money is charged, and no fuel, points, stamps or membership are issued.'
+                : 'This test transfers real money to a personal account. It does not pay a fuel station or earn fuel, points or stamps. Confirm the payee in your UPI app before paying.')),
       if (payment.status != PaymentStatus.ready)
         PremiumCard(
             gradient: FuelPayTheme.premiumGradient,
@@ -283,7 +353,9 @@ class _PayPageState extends ConsumerState<PayPage> with WidgetsBindingObserver {
                     PaymentStatus.processing => 'Processing payment…',
                     PaymentStatus.awaitingPayment => phoneCheckout
                         ? 'Confirm in your UPI app'
-                        : 'Complete UPI checkout',
+                        : razorpayCheckout
+                            ? 'Checkout saved'
+                            : 'Complete UPI checkout',
                     PaymentStatus.testPaymentSucceeded =>
                       'Test payment confirmed',
                     PaymentStatus.paymentSucceeded => 'Payment successful',
@@ -476,34 +548,41 @@ class _PayPageState extends ConsumerState<PayPage> with WidgetsBindingObserver {
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const FuelSectionTitle('Payment Method'),
           const SizedBox(height: 12),
-          Wrap(spacing: 8, children: [
-            for (final method
-                in testCheckout ? [PaymentMethod.upi] : PaymentMethod.values)
-              ChoiceChip(
-                  label: Text(switch (method) {
-                    PaymentMethod.upi => 'UPI',
-                    PaymentMethod.card => 'Card',
-                    PaymentMethod.other => 'Other'
-                  }),
-                  selected: method == _method,
-                  onSelected: locked || paidRetry
-                      ? null
-                      : (_) => setState(() => _method = method))
-          ]),
+          if (razorpayCheckout)
+            const Text(
+                'Choose UPI, card or netbanking inside Razorpay checkout.')
+          else
+            Wrap(spacing: 8, children: [
+              for (final method in testCheckout && !razorpayCheckout
+                  ? [PaymentMethod.upi]
+                  : PaymentMethod.values)
+                ChoiceChip(
+                    label: Text(switch (method) {
+                      PaymentMethod.upi => 'UPI',
+                      PaymentMethod.card => 'Card',
+                      PaymentMethod.other => 'Other'
+                    }),
+                    selected: method == _method,
+                    onSelected: locked || paidRetry
+                        ? null
+                        : (_) => setState(() => _method = method))
+            ]),
         ])),
         if (!service.available)
           const Text(
               'Production payments are coming soon. No payment will be taken.'),
-        if (standalone && !phoneCheckout)
+        if (standalone && !phoneCheckout && !razorpayCheckout)
           const Text(
               'Local test: keep the gateway running on your PC and connect this phone by USB with ports 7100 and 7000 forwarded.'),
         if (!standalone && stations.isEmpty)
           const Text('Choose an available partner station to enable payment.'),
         FuelPayButton(
             label: payment.pendingCheckout
-                ? phoneCheckout
-                    ? 'OPEN UPI APP'
-                    : 'CONTINUE UPI CHECKOUT'
+                ? razorpayCheckout
+                    ? 'CONTINUE CHECKOUT'
+                    : phoneCheckout
+                        ? 'OPEN UPI APP'
+                        : 'CONTINUE UPI CHECKOUT'
                 : amount == null
                     ? 'ENTER AMOUNT'
                     : '${testCheckout ? 'TEST PAY' : 'PAY'} ${rupees(amount / 100)}',
@@ -513,15 +592,20 @@ class _PayPageState extends ConsumerState<PayPage> with WidgetsBindingObserver {
                 !payment.busy &&
                 !paidRetry &&
                 (payment.pendingCheckout
-                    ? payment.result?.checkoutUrl != null
+                    ? razorpayCheckout || payment.result?.checkoutUrl != null
                     : amount != null &&
                         (standalone || station != null && price > 0)),
             onPressed: () => _pay(
                 vehicle: vehicle,
                 station: standalone ? null : station,
                 amountPaise: amount,
-                method: testCheckout ? PaymentMethod.upi : _method)),
+                method: razorpayCheckout
+                    ? PaymentMethod.other
+                    : testCheckout
+                        ? PaymentMethod.upi
+                        : _method)),
       ],
+      if (razorpayCheckout) const RazorpayReceipts(),
       if (demo)
         const Text('Demo payment and verification only · no money is taken.',
             textAlign: TextAlign.center),

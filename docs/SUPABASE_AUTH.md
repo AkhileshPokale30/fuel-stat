@@ -2,6 +2,33 @@
 
 # Current Android backend: Supabase Auth + Google OAuth
 
+## Restoration diagnosis — 22 December 2026
+
+After the user signed in to the dashboard, the existing **fuel-stat** project
+(`grapqkyuuphipnrzbrck`) visibly showed **Restoration in progress**. Supabase says
+the project remains offline while restoration runs. The dashboard project ID
+matches the app's local client configuration and Android callback configuration.
+Both local DNS and an explicit Cloudflare `1.1.1.1` lookup returned name-not-found
+for the project hostname; Google's hostname resolved through Cloudflare.
+
+Restoration was already running when inspected and completed during monitoring.
+The dashboard now reports **Healthy**. Read-only checks verified:
+
+- `/auth/v1/health` returns HTTP 200.
+- Public Auth settings report Google enabled.
+- `/auth/v1/authorize?provider=google` returns HTTP 302 to `accounts.google.com`.
+- Google's callback is the existing project URL ending in `/auth/v1/callback`.
+- The Google authorization request reaches an HTTP 200 sign-in page, with no
+  detected `redirect_uri_mismatch`, `invalid_client`, `deleted_client` or
+  `org_internal` error.
+- Dashboard URL Configuration retains the exact `fule.stat://auth-callback`
+  redirect, matching the Android intent filter and Flutter configuration.
+
+The agent did not recreate the project, change credentials or modify any auth
+settings. This recovery required no app code change or new APK. The user should
+reopen the existing configured app and retry Continue with Google. Successful
+interactive phone sign-in/account loading still needs that manual check.
+
 ## Sign-in diagnosis — 21 December 2026
 
 The user reports that browser sign-in opens a page that cannot be reached.
